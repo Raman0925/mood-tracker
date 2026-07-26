@@ -1,4 +1,5 @@
 import type {NavigatorScreenParams} from '@react-navigation/native';
+import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import type {MainTabParamList} from './MainTabParamList';
 
 /**
@@ -6,5 +7,16 @@ import type {MainTabParamList} from './MainTabParamList';
  * that live outside the tab bar) here.
  */
 export type AppStackParamList = {
+  Onboarding: undefined;
   MainTabs: NavigatorScreenParams<MainTabParamList> | undefined;
+  EntryForm: {mode: 'add' | 'edit'; entryId?: string; date?: string} | undefined;
+  EntryDetail: {entryId: string};
 };
+
+/**
+ * Screens nested inside tab navigators still need to reach stack-level
+ * routes (`EntryForm`, `EntryDetail`) — react-navigation forwards
+ * unhandled route names up to the parent, so typing against the stack's
+ * param list here is sufficient without a CompositeNavigationProp.
+ */
+export type RootNavigationProp = NativeStackNavigationProp<AppStackParamList>;
