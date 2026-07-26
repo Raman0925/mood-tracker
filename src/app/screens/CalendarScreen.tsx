@@ -1,4 +1,4 @@
-import {useMemo, useState} from 'react';
+import {useState} from 'react';
 import {useNavigation} from '@react-navigation/native';
 import {observer} from 'mobx-react-lite';
 import {addMonths, format, formatISO, subMonths} from 'date-fns';
@@ -14,17 +14,17 @@ export const CalendarScreen = observer(function CalendarScreen() {
   const navigation = useNavigation<RootNavigationProp>();
   const [month, setMonth] = useState(new Date());
 
-  const {moodByDate, entryIdByDate} = useMemo(() => {
-    const moodMap: Record<string, number> = {};
-    const idMap: Record<string, string> = {};
-    for (const entry of moodStore.activeEntries) {
-      const key = format(new Date(entry.loggedAt), 'yyyy-MM-dd');
-      moodMap[key] = entry.moodScore;
-      idMap[key] = entry.id;
-    }
-    return {moodByDate: moodMap, entryIdByDate: idMap};
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [moodStore.activeEntries.length]);
+  // Computed directly (not memoized) so edits to an existing entry's score
+  // or date are picked up immediately — an entries.length-keyed memo would
+  // miss those since the count doesn't change, and this screen stays
+  // mounted across tab switches so a stale memo would persist indefinitely.
+  const moodByDate: Record<string, number> = {};
+  const entryIdByDate: Record<string, string> = {};
+  for (const entry of moodStore.activeEntries) {
+    const key = format(new Date(entry.loggedAt), 'yyyy-MM-dd');
+    moodByDate[key] = entry.moodScore;
+    entryIdByDate[key] = entry.id;
+  }
 
   function handleSelectDate(date: Date) {
     const key = format(date, 'yyyy-MM-dd');

@@ -88,7 +88,9 @@ export const EntryFormScreen = observer(function EntryFormScreen() {
       return;
     }
     settingsStore.addCustomTag(id, label);
-    setValue('tags', [...selectedTags, id]);
+    if (!selectedTags.includes(id)) {
+      setValue('tags', [...selectedTags, id]);
+    }
     setNewTagLabel('');
   }
 

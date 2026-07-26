@@ -1,4 +1,4 @@
-import {useMemo, useState} from 'react';
+import {useState} from 'react';
 import {useNavigation} from '@react-navigation/native';
 import {observer} from 'mobx-react-lite';
 import {format} from 'date-fns';
@@ -22,12 +22,15 @@ export const HistoryScreen = observer(function HistoryScreen() {
     (a, b) => new Date(b.loggedAt).getTime() - new Date(a.loggedAt).getTime(),
   );
 
-  const filterTags = useMemo(() => {
-    const ids = new Set<string>();
-    sorted.forEach(entry => entry.tags.forEach(id => ids.add(id)));
-    return Array.from(ids).map(id => ({id, label: resolveTagLabel(id, customTags)}));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sorted.length, customTags.length]);
+  // Not memoized: a count-keyed memo would miss tag changes on existing
+  // entries (edit a tag without adding/removing an entry) and this screen
+  // stays mounted across tab switches, so a stale cache would persist.
+  const filterTagIds = new Set<string>();
+  sorted.forEach(entry => entry.tags.forEach(id => filterTagIds.add(id)));
+  const filterTags = Array.from(filterTagIds).map(id => ({
+    id,
+    label: resolveTagLabel(id, customTags),
+  }));
 
   const filtered = activeTagFilter
     ? sorted.filter(entry => entry.tags.includes(activeTagFilter))

@@ -1,3 +1,4 @@
+import {useEffect} from 'react';
 import {Alert, TextStyle, View, ViewStyle} from 'react-native';
 import {useNavigation, useRoute} from '@react-navigation/native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
@@ -23,8 +24,13 @@ export const EntryDetailScreen = observer(function EntryDetailScreen() {
     candidate => candidate.id === route.params.entryId,
   );
 
+  useEffect(() => {
+    if (!entry) {
+      navigation.goBack();
+    }
+  }, [entry, navigation]);
+
   if (!entry) {
-    navigation.goBack();
     return null;
   }
 

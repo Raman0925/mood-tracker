@@ -1,4 +1,5 @@
 import {Instance, SnapshotOut, types} from 'mobx-state-tree';
+import {DEFAULT_TAGS} from './tags';
 
 const CustomTagModel = types.model('CustomTag', {
   id: types.identifier,
@@ -24,7 +25,10 @@ export const SettingsStoreModel = types
       store.displayName = name;
     },
     addCustomTag(id: string, label: string) {
-      if (store.customTags.some(tag => tag.id === id)) {
+      const collides =
+        DEFAULT_TAGS.some(tag => tag.id === id) ||
+        store.customTags.some(tag => tag.id === id);
+      if (collides) {
         return;
       }
       store.customTags.push(CustomTagModel.create({id, label, isCustom: true}));
