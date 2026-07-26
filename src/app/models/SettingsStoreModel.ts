@@ -8,20 +8,12 @@ const CustomTagModel = types.model('CustomTag', {
 
 export const SettingsStoreModel = types
   .model('SettingsStore', {
-    reminderEnabled: types.optional(types.boolean, false),
-    reminderTime: types.optional(types.string, '20:00'),
     hasCompletedOnboarding: types.optional(types.boolean, false),
     displayName: types.maybeNull(types.string),
     minEntriesForInsights: types.optional(types.number, 5),
     customTags: types.array(CustomTagModel),
   })
   .actions(store => ({
-    setReminderEnabled(enabled: boolean) {
-      store.reminderEnabled = enabled;
-    },
-    setReminderTime(time: string) {
-      store.reminderTime = time;
-    },
     completeOnboarding(displayName?: string) {
       store.hasCompletedOnboarding = true;
       if (displayName) {
