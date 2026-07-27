@@ -1,5 +1,6 @@
-import {Pressable, TextStyle, View, ViewStyle} from 'react-native';
+import {TextStyle, View, ViewStyle} from 'react-native';
 import {Card} from '../ui/Card';
+import {FadeInView} from '../ui/FadeInView';
 import {Text} from '../Text';
 import {TagChip} from './TagChip';
 import {useAppTheme} from '../../utils/useAppTheme';
@@ -12,75 +13,112 @@ export interface MoodEntryCardProps {
   note?: string;
   tagLabels?: string[];
   onPress?: () => void;
+  /** Position in a staggered list, for the entrance animation. */
+  index?: number;
+  /** Larger treatment used for "today" on Home. */
+  featured?: boolean;
 }
 
-/** Read-only summary of a single logged day, used in History and Calendar detail. */
+/**
+ * Read-only summary of a single logged day.
+ *
+ * The mood colour is carried by a vertical rail down the leading edge rather
+ * than a dot. A rail scales with the card, survives long notes, and gives a
+ * scrolling history a readable colour spine — you can see the shape of a week
+ * without reading a single word.
+ */
 export function MoodEntryCard(props: MoodEntryCardProps) {
-  const {moodScore, moodLabel, dateLabel, note, tagLabels = [], onPress} = props;
+  const {
+    moodScore,
+    moodLabel,
+    dateLabel,
+    note,
+    tagLabels = [],
+    onPress,
+    index = 0,
+    featured = false,
+  } = props;
   const {themed, theme} = useAppTheme();
-  const dotColor = theme.colors.moodScale[Math.max(0, Math.min(4, moodScore - 1))];
 
-  const body = (
-    <Card>
-      <View style={themed($header)}>
-        <View style={[$dot, {backgroundColor: dotColor}]} />
-        <Text text={moodLabel} weight="medium" style={themed($moodLabel)} />
-        <Text text={dateLabel} size="xs" style={themed($date)} />
-      </View>
-      {note ? (
-        <Text text={note} numberOfLines={2} style={themed($note)} />
-      ) : null}
-      {tagLabels.length > 0 ? (
-        <View style={themed($tagRow)}>
-          {tagLabels.map(label => (
-            <TagChip key={label} label={label} />
-          ))}
-        </View>
-      ) : null}
-    </Card>
-  );
-
-  if (!onPress) {
-    return body;
-  }
+  const moodColor =
+    theme.colors.moodScale[Math.max(0, Math.min(4, moodScore - 1))];
 
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${moodLabel} mood, ${dateLabel}`}>
-      {body}
-    </Pressable>
+    <FadeInView index={index}>
+      <Card
+        variant={featured ? 'glass' : 'elevated'}
+        elevation={featured ? 'lg' : 'sm'}
+        onPress={onPress}
+        accessibilityLabel={`${moodLabel} mood, ${dateLabel}`}>
+        <View style={themed($body)}>
+          <View style={[themed($rail), {backgroundColor: moodColor}]} />
+
+          <View style={themed($content)}>
+            <View style={themed($headerRow)}>
+              <Text
+                text={moodLabel}
+                weight="semibold"
+                size={featured ? 'h3' : 'bodyLg'}
+                style={themed($moodLabel)}
+              />
+              <Text preset="caption" text={dateLabel} />
+            </View>
+
+            {note ? (
+              <Text
+                text={note}
+                numberOfLines={featured ? 4 : 2}
+                style={themed($note)}
+              />
+            ) : null}
+
+            {tagLabels.length > 0 ? (
+              <View style={themed($tagRow)}>
+                {tagLabels.map(label => (
+                  <TagChip key={label} label={label} size="sm" />
+                ))}
+              </View>
+            ) : null}
+          </View>
+        </View>
+      </Card>
+    </FadeInView>
   );
 }
 
-const $dot: ViewStyle = {
-  width: 12,
-  height: 12,
-  borderRadius: 6,
-};
-
-const $header: ThemedStyle<ViewStyle> = theme => ({
+const $body: ThemedStyle<ViewStyle> = theme => ({
   flexDirection: 'row',
-  alignItems: 'center',
+  gap: theme.spacing.ssm,
+});
+
+const $rail: ThemedStyle<ViewStyle> = theme => ({
+  width: 4,
+  borderRadius: theme.radius.pill,
+});
+
+const $content: ThemedStyle<ViewStyle> = theme => ({
+  flex: 1,
   gap: theme.spacing.xxs,
 });
 
-const $moodLabel: ThemedStyle<TextStyle> = () => ({
-  flex: 1,
+const $headerRow: ThemedStyle<ViewStyle> = theme => ({
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: theme.spacing.xs,
 });
 
-const $date: ThemedStyle<TextStyle> = theme => ({
-  color: theme.colors.textDim,
+const $moodLabel: ThemedStyle<TextStyle> = () => ({
+  flexShrink: 1,
 });
 
 const $note: ThemedStyle<TextStyle> = theme => ({
-  marginTop: theme.spacing.xxs,
+  color: theme.colors.textSecondary,
 });
 
 const $tagRow: ThemedStyle<ViewStyle> = theme => ({
   flexDirection: 'row',
   flexWrap: 'wrap',
-  gap: theme.spacing.xxxs,
-  marginTop: theme.spacing.xs,
+  gap: theme.spacing.xxs,
+  marginTop: theme.spacing.xxs,
 });

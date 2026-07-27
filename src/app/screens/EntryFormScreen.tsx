@@ -3,12 +3,16 @@ import {Controller, useForm} from 'react-hook-form';
 import {useNavigation, useRoute} from '@react-navigation/native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {observer} from 'mobx-react-lite';
+import {format} from 'date-fns';
 import {TextStyle, View, ViewStyle} from 'react-native';
 import {
   Button,
+  Card,
+  FadeInView,
   Header,
   MoodScorePicker,
   Screen,
+  SectionHeader,
   TagSelector,
   Text,
   TextField,
@@ -18,7 +22,10 @@ import {settingsStore} from '../models/SettingsStore';
 import {allTags, slugifyTagLabel} from '../models/tags';
 import {useAppTheme} from '../utils/useAppTheme';
 import type {ThemedStyle} from '../theme';
-import type {AppStackParamList, RootNavigationProp} from '../navigators/AppStackParamList';
+import type {
+  AppStackParamList,
+  RootNavigationProp,
+} from '../navigators/AppStackParamList';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'EntryForm'>;
 
@@ -30,6 +37,15 @@ interface FormValues {
 
 const NOTE_MAX_LENGTH = 500;
 
+/**
+ * The log/edit form.
+ *
+ * Ordered by cost to the user: the mood arc first (one tap, always answered),
+ * then tags (optional, cheap), then the note (optional, expensive). Everything
+ * below the arc is genuinely skippable, and the Save affordance stays live from
+ * the moment a score is picked — a journal that demands a paragraph is a
+ * journal nobody fills in on a bad day.
+ */
 export const EntryFormScreen = observer(function EntryFormScreen() {
   const navigation = useNavigation<RootNavigationProp>();
   const route = useRoute<Props['route']>();
@@ -42,19 +58,27 @@ export const EntryFormScreen = observer(function EntryFormScreen() {
     ? moodStore.entries.find(entry => entry.id === entryId)
     : undefined;
 
-  const {control, handleSubmit, watch, setValue, formState} = useForm<FormValues>({
-    defaultValues: {
-      moodScore: existing?.moodScore ?? null,
-      note: existing?.note ?? '',
-      tags: existing ? [...existing.tags] : [],
-    },
-  });
+  const {control, handleSubmit, watch, setValue, formState} =
+    useForm<FormValues>({
+      defaultValues: {
+        moodScore: existing?.moodScore ?? route.params?.score ?? null,
+        note: existing?.note ?? '',
+        tags: existing ? [...existing.tags] : [],
+      },
+    });
 
   const selectedTags = watch('tags');
+  const moodScore = watch('moodScore');
+
   const tags = useMemo(
     () => allTags([...settingsStore.customTags]),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [settingsStore.customTags.length],
+  );
+
+  const dateLabel = format(
+    existing ? new Date(existing.loggedAt) : new Date(route.params?.date ?? Date.now()),
+    'EEEE, MMMM d',
   );
 
   const onSubmit = handleSubmit(values => {
@@ -95,109 +119,152 @@ export const EntryFormScreen = observer(function EntryFormScreen() {
   }
 
   return (
-    <Screen preset="scroll" style={themed($container)}>
+    <Screen preset="scroll" contentContainerStyle={themed($content)}>
       <Header
         title={mode === 'edit' ? 'Edit entry' : 'Log mood'}
-        leftIcon={<Text text="Cancel" />}
+        leftIcon={<Text text="Cancel" dim />}
         onLeftPress={() => navigation.goBack()}
-        rightIcon={<Text text="Save" weight="medium" />}
-        onRightPress={onSubmit}
       />
 
-      <View style={themed($section)}>
-        <Controller
-          control={control}
-          name="moodScore"
-          rules={{required: true}}
-          render={({field}) => (
-            <MoodScorePicker value={field.value} onChange={field.onChange} />
-          )}
-        />
-        {formState.errors.moodScore ? (
-          <Text
-            text="Pick how you're feeling to save this entry."
-            style={themed($error)}
-          />
-        ) : null}
-      </View>
-
-      <View style={themed($section)}>
-        <Text preset="formLabel" text="Tags" />
-        <Controller
-          control={control}
-          name="tags"
-          render={({field}) => (
-            <TagSelector
-              tags={tags}
-              selectedIds={field.value}
-              onToggle={id =>
-                field.onChange(
-                  field.value.includes(id)
-                    ? field.value.filter(t => t !== id)
-                    : [...field.value, id],
-                )
-              }
+      <View style={themed($container)}>
+        <FadeInView>
+          <Card variant="glass" elevation="lg">
+            <Text preset="overline" text={dateLabel} style={themed($center)} />
+            <Controller
+              control={control}
+              name="moodScore"
+              rules={{required: true}}
+              render={({field}) => (
+                <MoodScorePicker
+                  value={field.value}
+                  onChange={field.onChange}
+                  style={themed($picker)}
+                />
+              )}
             />
-          )}
-        />
-        <View style={themed($addTagRow)}>
-          <TextField
-            placeholder="Add a tag"
-            value={newTagLabel}
-            onChangeText={setNewTagLabel}
-            onSubmitEditing={addCustomTag}
-            containerStyle={themed($addTagInput)}
-          />
-          <Button label="Add" variant="secondary" onPress={addCustomTag} />
-        </View>
-      </View>
+          </Card>
+          {formState.errors.moodScore ? (
+            <Text
+              preset="caption"
+              text="Pick how you're feeling to save this entry."
+              style={themed($error)}
+            />
+          ) : null}
+        </FadeInView>
 
-      <View style={themed($section)}>
-        <Controller
-          control={control}
-          name="note"
-          render={({field}) => (
+        <FadeInView index={1} style={themed($section)}>
+          <SectionHeader
+            title="What was going on?"
+            caption="Optional — tags are what make the insights work."
+          />
+          <Controller
+            control={control}
+            name="tags"
+            render={({field}) => (
+              <TagSelector
+                tags={tags}
+                selectedIds={field.value}
+                onToggle={id =>
+                  field.onChange(
+                    field.value.includes(id)
+                      ? field.value.filter(tag => tag !== id)
+                      : [...field.value, id],
+                  )
+                }
+              />
+            )}
+          />
+          <View style={themed($addTagRow)}>
             <TextField
-              label="Note"
-              placeholder="Anything on your mind..."
-              value={field.value}
-              onChangeText={field.onChange}
-              multiline
-              maxLength={NOTE_MAX_LENGTH}
-              style={themed($noteInput)}
+              placeholder="Add your own"
+              value={newTagLabel}
+              onChangeText={setNewTagLabel}
+              onSubmitEditing={addCustomTag}
+              returnKeyType="done"
+              containerStyle={themed($addTagInput)}
             />
-          )}
-        />
+            <Button
+              label="Add"
+              variant="secondary"
+              size="sm"
+              onPress={addCustomTag}
+              disabled={!newTagLabel.trim()}
+            />
+          </View>
+        </FadeInView>
+
+        <FadeInView index={2} style={themed($section)}>
+          <SectionHeader title="Anything else?" />
+          <Controller
+            control={control}
+            name="note"
+            render={({field}) => (
+              <TextField
+                placeholder="A sentence is plenty."
+                value={field.value}
+                onChangeText={field.onChange}
+                multiline
+                maxLength={NOTE_MAX_LENGTH}
+                showCounter
+                style={themed($noteInput)}
+              />
+            )}
+          />
+        </FadeInView>
+
+        <FadeInView index={3}>
+          <Button
+            label={mode === 'edit' ? 'Save changes' : 'Save entry'}
+            size="lg"
+            fullWidth
+            disabled={moodScore == null}
+            onPress={onSubmit}
+          />
+        </FadeInView>
       </View>
     </Screen>
   );
 });
 
+const $content: ThemedStyle<ViewStyle> = () => ({
+  paddingBottom: 0,
+});
+
 const $container: ThemedStyle<ViewStyle> = theme => ({
-  flex: 1,
-  padding: theme.spacing.sm,
+  paddingHorizontal: theme.spacing.sm,
+  paddingBottom: theme.spacing.xxl,
   gap: theme.spacing.md,
 });
 
 const $section: ThemedStyle<ViewStyle> = theme => ({
-  gap: theme.spacing.xs,
+  gap: theme.spacing.ssm,
+});
+
+const $center: ThemedStyle<TextStyle> = () => ({
+  textAlign: 'center',
+});
+
+const $picker: ThemedStyle<ViewStyle> = theme => ({
+  marginTop: theme.spacing.ssm,
 });
 
 const $error: ThemedStyle<TextStyle> = theme => ({
   color: theme.colors.error,
+  marginTop: theme.spacing.xs,
+  textAlign: 'center',
 });
 
 const $addTagRow: ThemedStyle<ViewStyle> = theme => ({
   flexDirection: 'row',
-  alignItems: 'center',
-  gap: theme.spacing.xxs,
+  alignItems: 'flex-start',
+  gap: theme.spacing.xs,
 });
 
 const $addTagInput: ThemedStyle<ViewStyle> = () => ({
   flex: 1,
 });
 
-const $noteInput: ThemedStyle<ViewStyle> = () => ({
-  minHeight: 96,
+const $noteInput: ThemedStyle<TextStyle> = () => ({
+  minHeight: 112,
   textAlignVertical: 'top',
 });

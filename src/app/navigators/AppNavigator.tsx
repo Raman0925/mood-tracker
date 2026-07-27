@@ -17,11 +17,17 @@ const Stack = createNativeStackNavigator<AppStackParamList>();
  * `settingsStore.hasCompletedOnboarding` is set.
  */
 export const AppNavigator = observer(function AppNavigator() {
-  const {navigationTheme, ThemeProvider, themeScheme, setThemeContextOverride} =
-    useThemeProvider();
+  const {
+    navigationTheme,
+    ThemeProvider,
+    themeScheme,
+    themeOverride,
+    setThemeContextOverride,
+  } = useThemeProvider();
 
   return (
-    <ThemeProvider value={{themeScheme, setThemeContextOverride}}>
+    <ThemeProvider
+      value={{themeScheme, themeOverride, setThemeContextOverride}}>
       <NavigationContainer theme={navigationTheme}>
         <Stack.Navigator screenOptions={{headerShown: false}}>
           {settingsStore.hasCompletedOnboarding ? (
