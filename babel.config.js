@@ -11,7 +11,7 @@ module.exports = {
         },
       },
     ],
-    // react-native-reanimated/plugin must be listed last.
-    'react-native-reanimated/plugin',
+    // react-native-worklets/plugin must be listed last.
+    'react-native-worklets/plugin',
   ],
 };
