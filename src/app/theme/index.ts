@@ -1,9 +1,10 @@
-import type {StyleProp} from 'react-native';
+import type {StyleProp, ViewStyle} from 'react-native';
 import {colors as colorsLight} from './colors';
 import {colors as colorsDark} from './colorsDark';
 import {spacing} from './spacing';
-import {timing} from './timing';
+import {easing, springs, timing} from './timing';
 import {typography} from './typography';
+import {ElevationLevel, elevation as elevationFor, radius} from './elevation';
 
 // This supports "light" and "dark" themes by default. If undefined, it'll use the system theme
 export type ThemeContexts = 'light' | 'dark' | undefined;
@@ -14,9 +15,12 @@ export type Colors = typeof colorsLight | typeof colorsDark;
 // The spacing type needs to take into account the different spacing values for light and dark themes.
 export type Spacing = typeof spacing;
 
-// These two are consistent across themes.
+// These are consistent across themes.
 export type Timing = typeof timing;
 export type Typography = typeof typography;
+export type Easings = typeof easing;
+export type Springs = typeof springs;
+export type Radius = typeof radius;
 
 // The overall Theme object should contain all of the data you need to style your app.
 export interface Theme {
@@ -24,24 +28,36 @@ export interface Theme {
   spacing: Spacing;
   typography: Typography;
   timing: Timing;
+  easing: Easings;
+  springs: Springs;
+  radius: Radius;
   isDark: boolean;
+  /**
+   * Returns the platform-correct shadow for an elevation tier, already
+   * bound to this theme's shadow colour and light/dark opacity scaling.
+   * Call sites read as `...theme.elevation('md')`.
+   */
+  elevation: (level: ElevationLevel) => ViewStyle;
+}
+
+function buildTheme(themeColors: Colors, isDark: boolean): Theme {
+  return {
+    colors: themeColors,
+    spacing,
+    typography,
+    timing,
+    easing,
+    springs,
+    radius,
+    isDark,
+    elevation: (level: ElevationLevel) =>
+      elevationFor(level, themeColors.shadow, isDark),
+  };
 }
 
 // Here we define our themes.
-export const lightTheme: Theme = {
-  colors: colorsLight,
-  spacing: spacing,
-  typography,
-  timing,
-  isDark: false,
-};
-export const darkTheme: Theme = {
-  colors: colorsDark,
-  spacing: spacing,
-  typography,
-  timing,
-  isDark: true,
-};
+export const lightTheme: Theme = buildTheme(colorsLight, false);
+export const darkTheme: Theme = buildTheme(colorsDark, true);
 
 /**
  * Represents a function that returns a styled component based on the provided theme.
@@ -77,6 +93,7 @@ export {spacing};
 export * from './styles';
 export * from './typography';
 export * from './timing';
+export * from './elevation';
 
 // Export responsive utilities
 export {default as dimensions} from './dimensions';

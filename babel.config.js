@@ -11,5 +11,7 @@ module.exports = {
         },
       },
     ],
+    // react-native-worklets/plugin must be listed last.
+    'react-native-worklets/plugin',
   ],
 };

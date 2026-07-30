@@ -9,16 +9,22 @@ import {
 import {isRTL, translate, TxKeyPath} from '../i18n';
 import type {ThemedStyle, ThemedStyleArray} from '../theme';
 import {useAppTheme} from '../utils/useAppTheme';
-import {typography} from '../theme/typography';
+import {typography, typeScale} from '../theme/typography';
 import {ReactNode} from 'react';
 
 type Sizes = keyof typeof $sizeStyles;
-type Weights = 'normal' | 'bold' | 'medium';
+type Weights = 'normal' | 'medium' | 'semibold' | 'bold';
 type Presets =
   | 'default'
   | 'bold'
+  | 'display'
   | 'heading'
   | 'subheading'
+  | 'title'
+  | 'body'
+  | 'caption'
+  | 'overline'
+  | 'metric'
   | 'formLabel'
   | 'formHelper';
 
@@ -38,6 +44,8 @@ export interface TextProps extends RNTextProps {
   weight?: Weights;
   /** Text size modifier. */
   size?: Sizes;
+  /** Renders in the muted ink colour. Saves a style override at most call sites. */
+  dim?: boolean;
   /** Children components. */
   children?: ReactNode;
 }
@@ -50,6 +58,7 @@ export function Text(props: TextProps) {
   const {
     weight,
     size,
+    dim,
     tx,
     txOptions,
     text,
@@ -68,6 +77,7 @@ export function Text(props: TextProps) {
     themed($presets[preset]),
     weight && $fontWeightStyles[weight],
     size && $sizeStyles[size],
+    dim && themed($dim),
     $styleOverride,
   ];
 
@@ -78,14 +88,29 @@ export function Text(props: TextProps) {
   );
 }
 
+/**
+ * Sizes map onto the shared type scale rather than raw numbers, so tracking
+ * and line-height stay coupled to font size. Legacy `xs`–`xxl` aliases are
+ * kept so existing call sites keep compiling.
+ */
 const $sizeStyles = {
-  xxl: {fontSize: 36, lineHeight: 44} satisfies TextStyle,
-  xl: {fontSize: 24, lineHeight: 34} satisfies TextStyle,
-  lg: {fontSize: 20, lineHeight: 32} satisfies TextStyle,
-  md: {fontSize: 18, lineHeight: 26} satisfies TextStyle,
-  sm: {fontSize: 16, lineHeight: 24} satisfies TextStyle,
-  xs: {fontSize: 14, lineHeight: 21} satisfies TextStyle,
-  xxs: {fontSize: 12, lineHeight: 18} satisfies TextStyle,
+  display: typeScale.display satisfies TextStyle,
+  h1: typeScale.h1 satisfies TextStyle,
+  h2: typeScale.h2 satisfies TextStyle,
+  h3: typeScale.h3 satisfies TextStyle,
+  bodyLg: typeScale.bodyLg satisfies TextStyle,
+  body: typeScale.body satisfies TextStyle,
+  caption: typeScale.caption satisfies TextStyle,
+  micro: typeScale.micro satisfies TextStyle,
+
+  // Legacy aliases.
+  xxl: typeScale.display satisfies TextStyle,
+  xl: typeScale.h2 satisfies TextStyle,
+  lg: typeScale.h3 satisfies TextStyle,
+  md: typeScale.bodyLg satisfies TextStyle,
+  sm: typeScale.body satisfies TextStyle,
+  xs: typeScale.caption satisfies TextStyle,
+  xxs: typeScale.micro satisfies TextStyle,
 };
 
 const $fontWeightStyles: Record<Weights, TextStyle> = {
@@ -97,6 +122,10 @@ const $fontWeightStyles: Record<Weights, TextStyle> = {
     fontFamily: typography.primary.medium,
     fontWeight: '500',
   },
+  semibold: {
+    fontFamily: typography.primary.semibold,
+    fontWeight: '600',
+  },
   bold: {
     fontFamily: typography.primary.bold,
     fontWeight: Platform.OS === 'ios' ? '700' : 'bold',
@@ -104,23 +133,47 @@ const $fontWeightStyles: Record<Weights, TextStyle> = {
 };
 
 const $baseStyle: ThemedStyle<TextStyle> = theme => ({
-  ...$sizeStyles.sm,
+  ...$sizeStyles.body,
   ...$fontWeightStyles.normal,
   color: theme.colors.text,
+});
+
+const $dim: ThemedStyle<TextStyle> = theme => ({
+  color: theme.colors.textDim,
 });
 
 const $presets: Record<Presets, ThemedStyleArray<TextStyle>> = {
   default: [$baseStyle],
   bold: [$baseStyle, {...$fontWeightStyles.bold}],
-  heading: [
+  display: [$baseStyle, {...$sizeStyles.display, ...$fontWeightStyles.bold}],
+  heading: [$baseStyle, {...$sizeStyles.h1, ...$fontWeightStyles.bold}],
+  subheading: [$baseStyle, {...$sizeStyles.h3, ...$fontWeightStyles.semibold}],
+  title: [$baseStyle, {...$sizeStyles.h2, ...$fontWeightStyles.semibold}],
+  body: [$baseStyle, {...$sizeStyles.bodyLg}],
+  caption: [
     $baseStyle,
-    {
-      ...$sizeStyles.xxl,
-      ...$fontWeightStyles.bold,
-    },
+    {...$sizeStyles.caption},
+    theme => ({color: theme.colors.textDim}),
   ],
-  subheading: [$baseStyle, {...$sizeStyles.lg, ...$fontWeightStyles.medium}],
-  formLabel: [$baseStyle, {...$fontWeightStyles.medium}],
-  formHelper: [$baseStyle, {...$sizeStyles.sm, ...$fontWeightStyles.normal}],
+  /**
+   * Uppercase micro-label used above sections. Letter-spaced wide because
+   * all-caps text at 11pt is unreadable at default tracking.
+   */
+  overline: [
+    $baseStyle,
+    {...$sizeStyles.micro, ...$fontWeightStyles.semibold, letterSpacing: 1.2},
+    theme => ({color: theme.colors.textDim, textTransform: 'uppercase'}),
+  ],
+  metric: [$baseStyle, {...typeScale.metric, ...$fontWeightStyles.bold}],
+  formLabel: [
+    $baseStyle,
+    {...$sizeStyles.caption, ...$fontWeightStyles.semibold},
+    theme => ({color: theme.colors.textSecondary}),
+  ],
+  formHelper: [
+    $baseStyle,
+    {...$sizeStyles.caption},
+    theme => ({color: theme.colors.textDim}),
+  ],
 };
 const $rtlStyle: TextStyle = isRTL ? {writingDirection: 'rtl'} : {};

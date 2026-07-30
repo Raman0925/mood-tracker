@@ -1,34 +1,116 @@
 import {ReactNode} from 'react';
-import {Platform, StyleProp, View, ViewStyle} from 'react-native';
+import {StyleProp, View, ViewStyle} from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
+import {AnimatedPressable} from './AnimatedPressable';
 import {useAppTheme} from '../../utils/useAppTheme';
-import type {ThemedStyle} from '../../theme';
+import type {ElevationLevel, ThemedStyle} from '../../theme';
+
+export type CardVariant = 'elevated' | 'glass' | 'outlined' | 'sunken';
 
 export interface CardProps {
   children?: ReactNode;
   style?: StyleProp<ViewStyle>;
+  /**
+   * `elevated` — the default opaque surface.
+   * `glass`    — gradient-washed surface with a light-catching hairline.
+   * `outlined` — flat, hairline only. For dense groupings.
+   * `sunken`   — recedes below the page. For inset wells and empty slots.
+   */
+  variant?: CardVariant;
+  elevation?: ElevationLevel;
+  /** Makes the whole card a pressable surface with scale feedback. */
+  onPress?: () => void;
+  accessibilityLabel?: string;
+  padded?: boolean;
 }
 
-/** Soft-radius surface with a gentle shadow instead of a hairline border. */
+/**
+ * The app's surface primitive.
+ *
+ * The `glass` variant is why this wraps a gradient rather than a plain `View`:
+ * a card filled with one flat colour reads as a default component, whereas a
+ * barely-perceptible vertical wash plus a light-catching hairline reads as a
+ * physical pane. The effect is subtle by design — if you can point at the
+ * gradient, it's too strong.
+ */
 export function Card(props: CardProps) {
-  const {children, style} = props;
-  const {themed} = useAppTheme();
+  const {
+    children,
+    style,
+    variant = 'elevated',
+    elevation = 'md',
+    onPress,
+    accessibilityLabel,
+    padded = true,
+  } = props;
+  const {themed, theme} = useAppTheme();
 
-  return <View style={[themed($card), style]}>{children}</View>;
+  const isFlat = variant === 'outlined' || variant === 'sunken';
+
+  const surfaceStyle = [
+    themed($base),
+    padded && variant !== 'glass' && themed($padded),
+    variant === 'elevated' && themed($elevated),
+    variant === 'outlined' && themed($outlined),
+    variant === 'sunken' && themed($sunken),
+    variant === 'glass' && themed($glass),
+    !isFlat && theme.elevation(elevation),
+    style,
+  ];
+
+  const inner =
+    variant === 'glass' ? (
+      <LinearGradient
+        colors={[...theme.colors.gradients.glass]}
+        start={{x: 0, y: 0}}
+        end={{x: 0.6, y: 1}}
+        style={padded ? themed($padded) : undefined}>
+        {children}
+      </LinearGradient>
+    ) : (
+      children
+    );
+
+  if (onPress) {
+    return (
+      <AnimatedPressable
+        onPress={onPress}
+        accessibilityLabel={accessibilityLabel}
+        pressScale={0.985}
+        style={surfaceStyle}>
+        {inner}
+      </AnimatedPressable>
+    );
+  }
+
+  return <View style={surfaceStyle}>{inner}</View>;
 }
 
-const $card: ThemedStyle<ViewStyle> = theme => ({
-  backgroundColor: theme.colors.cardBackground,
-  borderRadius: 20,
+const $base: ThemedStyle<ViewStyle> = theme => ({
+  borderRadius: theme.radius.lg,
+  overflow: 'hidden',
+});
+
+const $padded: ThemedStyle<ViewStyle> = theme => ({
   padding: theme.spacing.sm,
-  ...Platform.select<ViewStyle>({
-    ios: {
-      shadowColor: theme.colors.text,
-      shadowOffset: {width: 0, height: 4},
-      shadowOpacity: theme.isDark ? 0.25 : 0.06,
-      shadowRadius: 12,
-    },
-    android: {
-      elevation: 2,
-    },
-  }),
+});
+
+const $elevated: ThemedStyle<ViewStyle> = theme => ({
+  backgroundColor: theme.colors.cardBackground,
+});
+
+const $outlined: ThemedStyle<ViewStyle> = theme => ({
+  backgroundColor: theme.colors.cardBackground,
+  borderWidth: 1,
+  borderColor: theme.colors.border,
+});
+
+const $sunken: ThemedStyle<ViewStyle> = theme => ({
+  backgroundColor: theme.colors.sunken,
+});
+
+const $glass: ThemedStyle<ViewStyle> = theme => ({
+  backgroundColor: theme.colors.cardBackground,
+  borderWidth: 1,
+  borderColor: theme.colors.glassStroke,
 });

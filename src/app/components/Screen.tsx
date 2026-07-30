@@ -14,7 +14,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import {Edge, SafeAreaView} from 'react-native-safe-area-context';
-import {$styles, colors} from '../theme';
+import {$styles} from '../theme';
 import {useAppTheme} from '../utils/useAppTheme';
 
 export const DEFAULT_BOTTOM_OFFSET = 50;
@@ -163,12 +163,16 @@ function BackgroundWrapper({
   style?: StyleProp<ViewStyle>;
   statusBarProps?: {style: StatusBarStyle; props?: StatusBarProps};
 }) {
+  // Reads from the live theme rather than the static light palette, so the
+  // page ground actually flips in dark mode.
+  const {theme} = useAppTheme();
+
   return (
     <View
       style={[
         style,
         $containerStyle,
-        {backgroundColor: backgroundColor || colors.background},
+        {backgroundColor: backgroundColor || theme.colors.background},
       ]}>
       <StatusBar
         barStyle={statusBarProps?.style || 'dark-content'}
@@ -189,7 +193,11 @@ export function Screen(props: ScreenProps) {
 
   const {
     keyboardOffset = 0,
-    safeAreaEdges,
+    // Defaults to the bottom edge only. Every screen in this app opens with
+    // either `HeroHeader` or `Header`, both of which apply the top inset
+    // themselves so their gradient/background can run under the status bar.
+    // Insetting here as well would double the padding and cut the wash short.
+    safeAreaEdges = ['bottom'],
     useSafeArea = true,
     safeAreaViewProps,
     statusBarProps,

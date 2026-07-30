@@ -16,12 +16,20 @@ import {
 
 type ThemeContextType = {
   themeScheme: ThemeContexts | ColorSchemeName;
+  /**
+   * The user's explicit choice, or `undefined` when they're following the
+   * system. Kept separate from `themeScheme` (which is always resolved to a
+   * concrete light/dark value) so a settings UI can tell "System" apart from
+   * "Light" on a device that happens to be in light mode.
+   */
+  themeOverride: ThemeContexts;
   setThemeContextOverride: (newTheme: ThemeContexts) => void;
 };
 
 // create a React context and provider for the current theme
 export const ThemeContext = createContext<ThemeContextType>({
   themeScheme: undefined, // default to the system theme
+  themeOverride: undefined,
   setThemeContextOverride: (_newTheme: ThemeContexts) => {
     console.error(
       'Tried to call setThemeContextOverride before the ThemeProvider was initialized',
@@ -41,10 +49,29 @@ export const useThemeProvider = (initialTheme: ThemeContexts = undefined) => {
   }, []);
 
   const themeScheme = overrideTheme || colorScheme || 'light';
-  const navigationTheme = themeScheme === 'dark' ? DarkTheme : DefaultTheme;
+  const isDark = themeScheme === 'dark';
+  const appTheme = isDark ? darkTheme : lightTheme;
+
+  // react-navigation paints the window behind screens during transitions, so
+  // its palette has to match ours or every push flashes the wrong background.
+  const navigationTheme = useMemo(
+    () => ({
+      ...(isDark ? DarkTheme : DefaultTheme),
+      colors: {
+        ...(isDark ? DarkTheme : DefaultTheme).colors,
+        primary: appTheme.colors.tint,
+        background: appTheme.colors.background,
+        card: appTheme.colors.cardBackground,
+        text: appTheme.colors.text,
+        border: appTheme.colors.border,
+      },
+    }),
+    [isDark, appTheme],
+  );
 
   return {
     themeScheme,
+    themeOverride: overrideTheme,
     navigationTheme,
     setThemeContextOverride,
     ThemeProvider: ThemeContext.Provider,
@@ -60,6 +87,8 @@ export interface UseAppThemeValue {
   theme: Theme;
   // The current theme context "light" | "dark"
   themeContext: ThemeContexts;
+  // The user's explicit choice, or undefined when following the system.
+  themeOverride: ThemeContexts;
   // A function to apply the theme to a style object.
   themed: <T>(
     styleOrStyleFn: ThemedStyle<T> | StyleProp<T> | ThemedStyleArray<T>,
@@ -79,7 +108,11 @@ export const useAppTheme = (): UseAppThemeValue => {
     throw new Error('useTheme must be used within a ThemeProvider');
   }
 
-  const {themeScheme: overrideTheme, setThemeContextOverride} = context;
+  const {
+    themeScheme: overrideTheme,
+    themeOverride,
+    setThemeContextOverride,
+  } = context;
 
   const themeContext = useMemo(
     () => overrideTheme || (navTheme.dark ? 'dark' : 'light'),
@@ -115,6 +148,7 @@ export const useAppTheme = (): UseAppThemeValue => {
     setThemeContextOverride,
     theme: themeVariant,
     themeContext: themeContext as ThemeContexts,
+    themeOverride,
     themed,
   };
 };

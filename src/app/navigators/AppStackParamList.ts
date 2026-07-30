@@ -9,7 +9,13 @@ import type {MainTabParamList} from './MainTabParamList';
 export type AppStackParamList = {
   Onboarding: undefined;
   MainTabs: NavigatorScreenParams<MainTabParamList> | undefined;
-  EntryForm: {mode: 'add' | 'edit'; entryId?: string; date?: string} | undefined;
+  /**
+   * `score` pre-selects a mood so Home can hand off a one-tap log straight
+   * into the form with the arc already answered.
+   */
+  EntryForm:
+    | {mode: 'add' | 'edit'; entryId?: string; date?: string; score?: number}
+    | undefined;
   EntryDetail: {entryId: string};
 };
 
